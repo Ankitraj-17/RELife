@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: relife-backend
+    runtime: docker
+    rootDir: backend
+    plan: free
+    envVars:
+      - key: DB_URL
+        value: jdbc:sqlite:relife.db
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRATION_MS
+        value: "86400000"
+      - key: MAX_FAILED_ATTEMPTS
+        value: "5"
+      - key: LOCKOUT_DURATION_MINUTES
+        value: "15"
