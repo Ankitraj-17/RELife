@@ -12,3 +12,5 @@ frontend/dist/
 .vscode/
 *.log
 *.tmp
+.env
+frontend/.env
