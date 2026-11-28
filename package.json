@@ -1,0 +1,11 @@
+{
+  "name": "relife-project",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RElife Personal Life Organizer",
+  "scripts": {
+    "start": "npm start --prefix frontend",
+    "dev": "npm start --prefix frontend",
+    "build": "npm run build --prefix frontend"
+  }
+}
