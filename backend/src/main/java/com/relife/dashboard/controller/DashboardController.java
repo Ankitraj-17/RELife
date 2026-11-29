@@ -4,14 +4,18 @@ import com.relife.common.ApiResponse;
 import com.relife.common.SecurityUtils;
 import com.relife.dashboard.dto.DashboardDto;
 import com.relife.dashboard.dto.SimpleSearchDto;
+import com.relife.dashboard.dto.WeeklyReportDto;
 import com.relife.dashboard.service.DashboardService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/dashboard")
@@ -38,6 +42,15 @@ public class DashboardController {
         Long userId = SecurityUtils.getCurrentUserId();
         SimpleSearchDto searchResults = dashboardService.searchAll(userId, q);
         return ResponseEntity.ok(ApiResponse.success(searchResults));
+    }
+
+    @GetMapping("/weekly-report")
+    @Operation(summary = "Get weekly summary report across tasks, habits, events, expenses, goals, and notes")
+    public ResponseEntity<ApiResponse<WeeklyReportDto>> getWeeklyReport(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate weekStart) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        WeeklyReportDto report = dashboardService.getWeeklyReport(userId, weekStart);
+        return ResponseEntity.ok(ApiResponse.success(report));
     }
 }
 

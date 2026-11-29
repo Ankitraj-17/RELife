@@ -35,7 +35,7 @@ export class TaskService {
   }
 
   toggleComplete(id: number, completed: boolean): Observable<ApiResponse<Task>> {
-    return this.http.patch<ApiResponse<Task>>(`${this.apiUrl}/${id}/complete?completed=${completed}`, {});
+    return this.http.patch<ApiResponse<Task>>(`${this.apiUrl}/${id}/status?completed=${completed}`, {});
   }
 
   deleteTask(id: number): Observable<ApiResponse<void>> {

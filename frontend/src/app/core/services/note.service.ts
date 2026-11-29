@@ -13,7 +13,7 @@ export class NoteService {
 
   getNotes(filters?: { query?: string; tag?: string }): Observable<ApiResponse<Note[]>> {
     let params = new HttpParams();
-    if (filters?.query) params = params.set('query', filters.query);
+    if (filters?.query) params = params.set('q', filters.query);
     if (filters?.tag) params = params.set('tag', filters.tag);
 
     return this.http.get<ApiResponse<Note[]>>(this.apiUrl, { params });

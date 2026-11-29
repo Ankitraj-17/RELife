@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../core/services/auth.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { TimerService } from '../../../core/services/timer.service';
+import { ConfirmService } from '../../../core/services/confirm.service';
 import { SimpleSearch } from '../../../core/models/api.models';
 
 @Component({
@@ -23,22 +24,33 @@ import { SimpleSearch } from '../../../core/models/api.models';
             <span class="symbol-dot"></span>
             <span class="symbol-dot"></span>
           </div>
-          <div class="brand-text-block">
-            <h2 class="brand-name">RELife</h2>
-            <span class="brand-tagline">PERSONAL OS</span>
-          </div>
+          <h2 class="brand-name">RELife</h2>
+        </div>
+
+        <!-- Sidebar Pill Search -->
+        <div class="sidebar-search-wrap">
+          <span class="material-symbols-outlined sidebar-search-icon">search</span>
+          <input
+            type="text"
+            placeholder="Search"
+            [(ngModel)]="searchQuery"
+            (keyup.enter)="performSearch()"
+            class="sidebar-search-input"
+          />
+          <button *ngIf="searchQuery" (click)="clearSearch()" class="sidebar-search-clear">
+            <span class="material-symbols-outlined">close</span>
+          </button>
         </div>
 
         <!-- Navigation -->
         <nav class="sidebar-nav">
-          <div class="nav-section-title">CORE</div>
           <a routerLink="/dashboard" routerLinkActive="active" class="nav-link">
-            <span class="material-symbols-outlined nav-icon">dashboard</span>
-            <span class="nav-text">Dashboard</span>
+            <span class="material-symbols-outlined nav-icon">home</span>
+            <span class="nav-text">Home</span>
           </a>
           <a routerLink="/tasks" routerLinkActive="active" class="nav-link">
             <span class="material-symbols-outlined nav-icon">check_circle</span>
-            <span class="nav-text">Tasks</span>
+            <span class="nav-text">My Tasks</span>
           </a>
           <a routerLink="/habits" routerLinkActive="active" class="nav-link">
             <span class="material-symbols-outlined nav-icon">repeat</span>
@@ -48,8 +60,6 @@ import { SimpleSearch } from '../../../core/models/api.models';
             <span class="material-symbols-outlined nav-icon">calendar_month</span>
             <span class="nav-text">Calendar</span>
           </a>
-
-          <div class="nav-section-title">MANAGEMENT</div>
           <a routerLink="/expenses" routerLinkActive="active" class="nav-link">
             <span class="material-symbols-outlined nav-icon">payments</span>
             <span class="nav-text">Expenses</span>
@@ -62,6 +72,10 @@ import { SimpleSearch } from '../../../core/models/api.models';
             <span class="material-symbols-outlined nav-icon">flag</span>
             <span class="nav-text">Goals</span>
           </a>
+          <a routerLink="/weekly-report" routerLinkActive="active" class="nav-link">
+            <span class="material-symbols-outlined nav-icon">trending_up</span>
+            <span class="nav-text">Reporting</span>
+          </a>
           <a routerLink="/reviews" routerLinkActive="active" class="nav-link">
             <span class="material-symbols-outlined nav-icon">rate_review</span>
             <span class="nav-text">Reviews</span>
@@ -71,10 +85,13 @@ import { SimpleSearch } from '../../../core/models/api.models';
         <!-- Sidebar Footer / Account -->
         <div class="sidebar-footer">
           <a routerLink="/profile" routerLinkActive="active" class="user-account-badge">
-            <div class="user-avatar-circle">{{ getUserInitial() }}</div>
+            <div class="user-avatar-circle" [style.background]="auth.profilePrefs().avatarDataUrl ? 'transparent' : auth.profilePrefs().avatarColor" [style.color]="'#ffffff'">
+              <img *ngIf="auth.profilePrefs().avatarDataUrl" [src]="auth.profilePrefs().avatarDataUrl" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />
+              <span *ngIf="!auth.profilePrefs().avatarDataUrl">{{ getUserInitial() }}</span>
+            </div>
             <div class="user-info">
               <span class="user-display-name">{{ auth.currentUser()?.name || 'User' }}</span>
-              <span class="user-email-text">{{ auth.currentUser()?.email }}</span>
+              <span class="user-email-text">{{ auth.profilePrefs().roleTitle || auth.currentUser()?.email }}</span>
             </div>
           </a>
           <button class="logout-action-btn" (click)="auth.logout()" title="Sign Out">
@@ -85,46 +102,6 @@ import { SimpleSearch } from '../../../core/models/api.models';
 
       <!-- Main Layout -->
       <div class="relife-main-area">
-        <!-- Top Navigation Bar -->
-        <header class="relife-topbar">
-          <!-- Search Field -->
-          <div class="global-search-container">
-            <span class="material-symbols-outlined search-lens-icon">search</span>
-            <input 
-              type="text" 
-              placeholder="Search tasks, notes, goals, calendar..." 
-              [(ngModel)]="searchQuery" 
-              (keyup.enter)="performSearch()"
-              class="search-input-field"
-            />
-            <kbd class="shortcut-pill">⌘K</kbd>
-            <button *ngIf="searchQuery" (click)="clearSearch()" class="clear-search-btn">
-              <span class="material-symbols-outlined">close</span>
-            </button>
-          </div>
-
-          <!-- Focus Timer Widget -->
-          <div class="focus-timer-pill" [class.is-recording]="timer.isRunning()">
-            <button class="timer-play-trigger" (click)="timer.toggle()" [title]="timer.isRunning() ? 'Pause Focus' : 'Start Focus'">
-              <span class="material-symbols-outlined">{{ timer.isRunning() ? 'pause' : 'play_arrow' }}</span>
-            </button>
-            <div class="timer-digits-column">
-              <span class="timer-clock">{{ timer.formattedTime() }}</span>
-              <span class="timer-sub-task">{{ timer.activeTask() }}</span>
-            </div>
-            <button *ngIf="timer.seconds() > 0" class="timer-restart-btn" (click)="timer.reset()" title="Reset Focus Session">
-              <span class="material-symbols-outlined">restart_alt</span>
-            </button>
-          </div>
-
-          <!-- Quick Action -->
-          <div class="topbar-right-actions">
-            <a routerLink="/tasks" class="btn btn-primary topbar-new-task-btn">
-              <span class="material-symbols-outlined">add</span>
-              <span>New Task</span>
-            </a>
-          </div>
-        </header>
 
         <!-- Search Overlay Results -->
         <div *ngIf="searchResults" class="search-results-overlay">
@@ -188,75 +165,125 @@ import { SimpleSearch } from '../../../core/models/api.models';
           <router-outlet></router-outlet>
         </main>
       </div>
+
+      <!-- Global Custom Confirmation Pop-up -->
+      <div class="confirm-backdrop" *ngIf="confirmService.state().open" (click)="confirmService.close()">
+        <div class="confirm-card" (click)="$event.stopPropagation()">
+          <div class="confirm-icon-wrap">
+            <span class="material-symbols-outlined">delete_outline</span>
+          </div>
+          <h3 class="confirm-title">{{ confirmService.state().title }}</h3>
+          <p class="confirm-msg">{{ confirmService.state().message }}</p>
+          <div class="confirm-actions">
+            <button type="button" class="confirm-btn-cancel" (click)="confirmService.close()">Cancel</button>
+            <button type="button" class="confirm-btn-ok" (click)="confirmService.confirm()">{{ confirmService.state().confirmLabel }}</button>
+          </div>
+        </div>
+      </div>
     </div>
   `,
   styles: [`
     .relife-shell {
       display: flex;
       min-height: 100vh;
-      background: var(--bg-app);
+      background: #ffffff;
     }
 
     /* Sidebar */
     .relife-sidebar {
-      width: 256px;
+      width: 240px;
       background: #ffffff;
-      border-right: 1px solid var(--border-medium);
+      border-right: 1px solid #f1f1f4;
       display: flex;
       flex-direction: column;
       flex-shrink: 0;
       position: sticky;
       top: 0;
       height: 100vh;
-      padding: 1.5rem 1rem 1rem;
+      padding: 1.75rem 1.15rem 1.25rem;
     }
 
     .sidebar-brand {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.7rem;
       padding: 0 0.5rem 1.5rem;
-      border-bottom: 1px solid var(--border-subtle);
-      margin-bottom: 1.25rem;
     }
 
     .brand-symbol {
-      width: 32px;
-      height: 32px;
-      border-radius: var(--radius-sm);
-      background: #111111;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: #0e0e10;
       display: grid;
       grid-template-columns: 1fr 1fr;
-      padding: 7px;
-      gap: 3.5px;
+      padding: 6.5px;
+      gap: 3px;
       align-content: center;
       justify-content: center;
-      box-shadow: none;
+      transform: rotate(-8deg);
     }
     .symbol-dot {
-      width: 5px;
-      height: 5px;
+      width: 4.5px;
+      height: 4.5px;
       border-radius: 50%;
       background: #ffffff;
     }
 
-    .brand-text-block {
-      display: flex;
-      flex-direction: column;
-    }
     .brand-name {
-      font-size: 1.15rem;
+      font-size: 1.05rem;
       font-weight: 800;
-      color: var(--text-primary);
+      color: #111111;
       letter-spacing: -0.02em;
-      line-height: 1.1;
+      margin: 0;
     }
-    .brand-tagline {
-      font-size: 0.625rem;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      color: var(--text-muted);
-      margin-top: 0.15rem;
+
+    /* Sidebar Pill Search */
+    .sidebar-search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-bottom: 1.15rem;
+    }
+    .sidebar-search-icon {
+      position: absolute;
+      left: 0.85rem;
+      font-size: 17px;
+      color: #9ca3af;
+      pointer-events: none;
+    }
+    .sidebar-search-input {
+      width: 100%;
+      height: 36px;
+      padding: 0 2rem 0 2.35rem;
+      background: #ffffff;
+      border: 1px solid #e7e7e5;
+      border-radius: 9999px;
+      font-size: 0.84rem;
+      font-family: inherit;
+      color: #111111;
+      transition: border-color 0.15s ease;
+    }
+    .sidebar-search-input::placeholder {
+      color: #9ca3af;
+    }
+    .sidebar-search-input:focus {
+      outline: none;
+      border-color: #111111;
+    }
+    .sidebar-search-clear {
+      position: absolute;
+      right: 0.5rem;
+      background: none;
+      border: none;
+      color: #9ca3af;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      padding: 2px;
+    }
+    .sidebar-search-clear .material-symbols-outlined {
+      font-size: 15px;
     }
 
     /* Nav */
@@ -268,43 +295,35 @@ import { SimpleSearch } from '../../../core/models/api.models';
       overflow-y: auto;
     }
 
-    .nav-section-title {
-      font-size: 0.65rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      color: var(--text-muted);
-      padding: 0.75rem 0.65rem 0.35rem;
-      text-transform: uppercase;
-    }
-
     .nav-link {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
-      padding: 0.55rem 0.75rem;
-      border-radius: var(--radius-sm);
-      color: var(--text-secondary);
+      gap: 0.8rem;
+      padding: 0.68rem 0.95rem;
+      border-radius: 14px;
+      color: #6b7280;
       font-size: 0.875rem;
       font-weight: 500;
       text-decoration: none;
-      transition: all 0.15s ease;
+      transition: all 0.16s ease;
     }
     .nav-link:hover {
-      background: var(--bg-surface-hover);
-      color: var(--text-primary);
+      background: #f6f7f9;
+      color: #0e0e10;
     }
     .nav-link.active {
-      background: #f1f5f9;
-      color: var(--text-primary);
-      font-weight: 700;
+      background: #0e0e10;
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 6px 16px rgba(14, 14, 16, 0.14);
     }
     .nav-link.active .nav-icon {
-      color: var(--text-primary);
+      color: #ffffff;
     }
     .nav-icon {
-      font-size: 20px;
-      color: var(--text-muted);
-      transition: color 0.15s ease;
+      font-size: 19px;
+      color: #9ca3af;
+      transition: color 0.16s ease;
     }
 
     /* Sidebar Footer */
@@ -665,11 +684,94 @@ import { SimpleSearch } from '../../../core/models/api.models';
       .global-search-container { width: 100%; }
       .relife-content-stage { padding: 1rem; }
     }
+
+    /* Global Custom Confirm Pop-up */
+    .confirm-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(14, 14, 16, 0.52);
+      backdrop-filter: blur(6px);
+      z-index: 2000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .confirm-card {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      border: 1px solid #ededf0;
+      border-radius: 26px;
+      padding: 2rem 2.25rem;
+      box-shadow: 0 24px 60px rgba(14, 14, 16, 0.24);
+      text-align: center;
+    }
+    .confirm-icon-wrap {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: #fef9e7;
+      border: 1.5px solid #f6c026;
+      color: #0e0e10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 1.15rem;
+    }
+    .confirm-icon-wrap .material-symbols-outlined {
+      font-size: 24px;
+    }
+    .confirm-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #0e0e10;
+      margin: 0 0 0.45rem;
+      letter-spacing: -0.02em;
+    }
+    .confirm-msg {
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: #6b7280;
+      margin: 0 0 1.65rem;
+    }
+    .confirm-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+    }
+    .confirm-btn-cancel {
+      background: #f6f7f9;
+      color: #0e0e10;
+      border: 1px solid #ededf0;
+      border-radius: 14px;
+      padding: 0.8rem 1.25rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .confirm-btn-cancel:hover {
+      background: #ededf0;
+    }
+    .confirm-btn-ok {
+      background: #0e0e10;
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      padding: 0.8rem 1.25rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .confirm-btn-ok:hover {
+      background: #27272a;
+    }
   `]
 })
 export class LayoutComponent {
   auth = inject(AuthService);
   timer = inject(TimerService);
+  confirmService = inject(ConfirmService);
   private dashboardService = inject(DashboardService);
 
   searchQuery = '';

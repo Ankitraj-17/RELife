@@ -15,6 +15,7 @@ export class AuthService {
 
   currentUser = signal<User | null>(this.getStoredUser());
   token = signal<string | null>(localStorage.getItem('relife_token'));
+  profilePrefs = signal<{ roleTitle: string; avatarColor: string; avatarDataUrl: string; focusGoalMinutes: number }>(this.getStoredPrefs());
 
   register(data: { name: string; email: string; password: string }): Observable<ApiResponse<AuthResponse>> {
     return this.http.post<ApiResponse<AuthResponse>>(`${this.apiUrl}/auth/register`, data).pipe(
@@ -75,6 +76,21 @@ export class AuthService {
     localStorage.setItem('relife_user', JSON.stringify(user));
     this.currentUser.set(user);
     this.token.set(auth.token);
+  }
+
+  saveProfilePrefs(prefs: { roleTitle: string; avatarColor: string; avatarDataUrl: string; focusGoalMinutes: number }): void {
+    localStorage.setItem('relife_profile_prefs', JSON.stringify(prefs));
+    this.profilePrefs.set({ ...prefs });
+  }
+
+  private getStoredPrefs(): { roleTitle: string; avatarColor: string; avatarDataUrl: string; focusGoalMinutes: number } {
+    const defaults = { roleTitle: 'Personal OS', avatarColor: '#0e0e10', avatarDataUrl: '', focusGoalMinutes: 25 };
+    try {
+      const raw = localStorage.getItem('relife_profile_prefs');
+      return raw ? { ...defaults, ...JSON.parse(raw) } : defaults;
+    } catch {
+      return defaults;
+    }
   }
 
   private getStoredUser(): User | null {

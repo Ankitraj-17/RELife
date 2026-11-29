@@ -5,1238 +5,1077 @@ import { FormsModule } from '@angular/forms';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { TaskService } from '../../core/services/task.service';
 import { HabitService } from '../../core/services/habit.service';
-import { NoteService } from '../../core/services/note.service';
+import { GoalService } from '../../core/services/goal.service';
 import { AuthService } from '../../core/services/auth.service';
 import { TimerService } from '../../core/services/timer.service';
-import { DashboardSummary, Task } from '../../core/models/api.models';
+import { DashboardSummary, Goal, Task } from '../../core/models/api.models';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
   imports: [CommonModule, RouterLink, FormsModule],
   template: `
-    <div class="dashboard-shell">
-      <!-- 1. Sleek Command Masthead -->
-      <header class="dash-masthead">
-        <div class="masthead-left">
-          <div class="date-context-row">
-            <span class="date-badge">{{ todayFormatted }}</span>
-            <span class="time-greeting">{{ greetingText }}, {{ getUserFirstName() }}.</span>
-          </div>
-          <h1 class="dash-headline">Today</h1>
-          <div class="masthead-stats-bar">
-            <div class="stat-pill">
-              <span class="pill-dot amber"></span>
-              <span class="pill-text">{{ summary?.pendingTasksCount ?? 0 }} tasks pending</span>
-            </div>
-            <div class="stat-pill">
-              <span class="pill-dot green"></span>
-              <span class="pill-text">{{ summary?.habitsCompletedTodayCount ?? 0 }}/{{ summary?.totalHabitsCount ?? 0 }} habits checked</span>
-            </div>
-            <div class="stat-pill">
-              <span class="pill-dot indigo"></span>
-              <span class="pill-text">{{ timer.formattedTime() }} focused</span>
-            </div>
-          </div>
-        </div>
+    <div class="tino-dashboard">
+      <!-- LEFT MAIN COLUMN -->
+      <div class="tino-left-col">
+        <!-- Greeting & Headline -->
+        <header class="tino-greeting-head">
+          <span class="hello-muted">Hello, {{ getUserFirstName() }}!</span>
+          <h1 class="tasks-hero-title">
+            You've got<br />
+            {{ summary?.pendingTasksCount ?? 0 }} tasks today
+            <span class="custom-title-icon" aria-hidden="true">
+              <svg viewBox="0 0 28 28" width="28" height="28" fill="none">
+                <rect x="4" y="3" width="17" height="22" rx="4" fill="#f6f7f9" stroke="#0e0e10" stroke-width="1.8"/>
+                <path d="M8.5 9.5h8M8.5 13.5h8M8.5 17.5h5" stroke="#0e0e10" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M18.5 15.5l5-5a1.6 1.6 0 012.2 2.2l-5 5-2.8.6.6-2.8z" fill="#f6c026" stroke="#0e0e10" stroke-width="1.5" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </h1>
+        </header>
 
-        <div class="masthead-actions">
-          <button 
-            type="button" 
-            class="btn-flow-toggle"
-            [class.active]="timer.isRunning()"
-            (click)="timer.toggle()"
-          >
-            <span class="material-symbols-outlined">{{ timer.isRunning() ? 'pause' : 'play_arrow' }}</span>
-            <span>{{ timer.isRunning() ? 'Pause Focus' : 'Start Focus (25m)' }}</span>
+        <!-- Soft Rounded Search Bar -->
+        <div class="tino-search-box">
+          <span class="material-symbols-outlined search-ico">search</span>
+          <input
+            type="text"
+            [(ngModel)]="localFilterQuery"
+            placeholder="Search something..."
+            class="tino-search-input"
+          />
+          <button *ngIf="localFilterQuery" (click)="localFilterQuery = ''" class="clear-btn">
+            <span class="material-symbols-outlined">close</span>
           </button>
         </div>
-      </header>
 
-      <!-- 2. Dual-Column Command Grid (62% Primary / 38% Companion) -->
-      <div class="command-grid">
-        <!-- LEFT COLUMN: PRIMARY QUEUE (62%) -->
-        <main class="primary-queue-column">
-          <!-- TASKS QUEUE -->
-          <section class="dash-card">
-            <div class="card-header">
-              <div class="header-title-box">
-                <span class="material-symbols-outlined header-icon">check_circle</span>
-                <h2 class="card-title">Tasks</h2>
-                <span class="count-badge">{{ filteredTasks.length }}</span>
-              </div>
+        <!-- My Tasks Section -->
+        <section class="tino-tasks-section">
+          <h2 class="section-heading">My tasks</h2>
 
-              <!-- Filter Tabs -->
-              <div class="filter-pills">
-                <button 
-                  type="button" 
-                  class="f-pill" 
-                  [class.active]="taskFilter === 'all'" 
-                  (click)="taskFilter = 'all'"
-                >
-                  All
-                </button>
-                <button 
-                  type="button" 
-                  class="f-pill" 
-                  [class.active]="taskFilter === 'high'" 
-                  (click)="taskFilter = 'high'"
-                >
-                  High Priority
-                </button>
-                <button 
-                  type="button" 
-                  class="f-pill" 
-                  [class.active]="taskFilter === 'completed'" 
-                  (click)="taskFilter = 'completed'"
-                >
-                  Completed
-                </button>
-              </div>
-            </div>
-
-            <!-- Inline Fast Task Composer -->
-            <div class="fast-composer">
-              <span class="material-symbols-outlined composer-prefix">add</span>
-              <input 
-                type="text" 
-                [(ngModel)]="quickTaskTitle" 
-                (keyup.enter)="createQuickTask()"
-                placeholder="Add a task to Today... (press Enter)"
-                class="composer-field"
-              />
-              <div class="composer-options">
-                <select [(ngModel)]="quickTaskPriority" class="priority-select">
-                  <option value="MEDIUM">Medium</option>
-                  <option value="HIGH">High Priority</option>
-                  <option value="URGENT">Urgent</option>
-                  <option value="LOW">Low</option>
-                </select>
-                <button 
-                  type="button" 
-                  class="btn-add-task" 
-                  [disabled]="!quickTaskTitle.trim()"
-                  (click)="createQuickTask()"
-                >
-                  Add
-                </button>
-              </div>
-            </div>
-
-            <!-- Task Items List -->
-            <div class="task-items-list" *ngIf="filteredTasks.length; else emptyTasksState">
-              <div 
-                *ngFor="let t of filteredTasks" 
-                class="task-row"
-                [class.is-completed]="t.status === 'COMPLETED'"
-              >
-                <button 
-                  type="button" 
-                  class="task-checkbox" 
-                  [class.checked]="t.status === 'COMPLETED'"
-                  (click)="toggleTask(t)"
-                  [title]="t.status === 'COMPLETED' ? 'Mark Incomplete' : 'Complete Task'"
-                >
-                  <span class="material-symbols-outlined check-glyph" *ngIf="t.status === 'COMPLETED'">check</span>
-                </button>
-
-                <div class="task-details">
-                  <span class="task-title-text">{{ t.title }}</span>
-                  <div class="task-meta-line">
-                    <span class="priority-tag" [ngClass]="t.priority?.toLowerCase() || 'medium'">
-                      {{ t.priority || 'MEDIUM' }}
-                    </span>
-                    <span class="category-tag" *ngIf="t.category">{{ t.category }}</span>
-                  </div>
-                </div>
-
-                <div class="task-actions-strip">
-                  <button 
-                    type="button" 
-                    class="btn-focus-trigger" 
-                    (click)="startTimerForTask(t.title)"
-                    title="Launch focus timer for this task"
-                  >
-                    <span class="material-symbols-outlined">timer</span>
-                    <span>Focus</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <ng-template #emptyTasksState>
-              <div class="empty-state-box">
-                <span class="material-symbols-outlined empty-icon">done_all</span>
-                <p class="empty-title">All tasks completed for today</p>
-                <span class="empty-sub">Type in the field above to add your next action or plan ahead.</span>
-              </div>
-            </ng-template>
-          </section>
-
-          <!-- DAILY HABITS CONSISTENCY -->
-          <section class="dash-card">
-            <div class="card-header">
-              <div class="header-title-box">
-                <span class="material-symbols-outlined header-icon">repeat</span>
-                <h2 class="card-title">Daily Habits</h2>
-                <span class="count-badge green-badge">
-                  {{ summary?.habitsCompletedTodayCount ?? 0 }}/{{ summary?.totalHabitsCount ?? 0 }}
-                </span>
-              </div>
-
-              <a routerLink="/habits" class="card-link">
-                <span>Manage</span>
-                <span class="material-symbols-outlined">arrow_forward</span>
-              </a>
-            </div>
-
-            <!-- Habits Stream with 7-Day Consistency Matrix -->
-            <div class="habits-list" *ngIf="summary?.todayHabits?.length; else emptyHabitsState">
-              <div 
-                *ngFor="let h of summary?.todayHabits" 
-                class="habit-row"
-                [class.done-today]="h.completedToday"
-              >
-                <div class="habit-primary">
-                  <button 
-                    type="button" 
-                    class="habit-toggle-orb" 
-                    [class.checked]="h.completedToday"
-                    (click)="toggleHabit(h)"
-                    [title]="h.completedToday ? 'Mark Incomplete' : 'Complete Habit'"
-                  >
-                    <span class="material-symbols-outlined">{{ h.completedToday ? 'check' : 'circle' }}</span>
-                  </button>
-                  <div class="habit-name-group">
-                    <span class="habit-title">{{ h.name }}</span>
-                    <span class="habit-streak-pill" *ngIf="(h.currentStreak || 0) > 0">
-                      <span class="material-symbols-outlined streak-icon">local_fire_department</span>
-                      <span>{{ h.currentStreak }}d streak</span>
-                    </span>
-                  </div>
-                </div>
-
-                <!-- 7-Day Matrix Strip (M T W T F S S) -->
-                <div class="habit-week-matrix">
-                  <div 
-                    *ngFor="let day of weekCadenceDays" 
-                    class="cadence-dot"
-                    [class.today-slot]="day.isToday"
-                    [class.completed]="day.isToday ? h.completedToday : false"
-                    [title]="day.label"
-                  >
-                    <span class="day-letter">{{ day.letter }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <ng-template #emptyHabitsState>
-              <div class="empty-state-box">
-                <span class="material-symbols-outlined empty-icon">spa</span>
-                <p class="empty-title">No daily habits scheduled</p>
-                <span class="empty-sub">Add your foundational routines to build streak momentum.</span>
-              </div>
-            </ng-template>
-          </section>
-        </main>
-
-        <!-- RIGHT COLUMN: COMPANION & CONTEXT (38%) -->
-        <aside class="companion-column">
-          <!-- FOCUS SESSION TIMER CARD -->
-          <section class="dash-card focus-companion-card" [class.running]="timer.isRunning()">
-            <div class="focus-top-strip">
-              <div class="focus-indicator">
-                <span class="live-dot" [class.pulsing]="timer.isRunning()"></span>
-                <span class="indicator-text">{{ timer.isRunning() ? 'FOCUSING' : 'STOPWATCH' }}</span>
-              </div>
-              <button 
-                *ngIf="timer.seconds() > 0" 
-                class="btn-reset-timer" 
-                (click)="timer.reset()" 
-                title="Reset session"
-              >
-                <span class="material-symbols-outlined">restart_alt</span>
-              </button>
-            </div>
-
-            <!-- Digital Counter -->
-            <div class="timer-center-block">
-              <span class="digital-digits">{{ timer.formattedTime() }}</span>
-              <input 
-                type="text" 
-                [ngModel]="timer.activeTask()" 
-                (ngModelChange)="timer.setActiveTask($event)"
-                placeholder="What are you focusing on?"
-                class="focus-task-field"
-              />
-            </div>
-
-            <!-- Preset Chips -->
-            <div class="focus-presets">
-              <button type="button" class="preset-chip" (click)="setPreset('Deep Work Sprint', 1500)">
-                25m Pomodoro
-              </button>
-              <button type="button" class="preset-chip" (click)="setPreset('Architecture Sprint', 3000)">
-                50m Sprint
-              </button>
-              <button type="button" class="preset-chip" (click)="setPreset('Short Rest', 300)">
-                5m Rest
-              </button>
-            </div>
-
-            <!-- Timer Action -->
-            <button 
-              type="button" 
-              class="btn-focus-cta" 
-              [class.active]="timer.isRunning()"
-              (click)="timer.toggle()"
+          <!-- Filter Tabs -->
+          <div class="tino-tabs-row">
+            <button
+              type="button"
+              class="tino-tab"
+              [class.active]="activeTab === 'recently'"
+              (click)="activeTab = 'recently'"
             >
-              <span class="material-symbols-outlined">{{ timer.isRunning() ? 'pause' : 'play_arrow' }}</span>
-              <span>{{ timer.isRunning() ? 'Pause Session' : 'Start Focus Session' }}</span>
+              Recently
             </button>
-          </section>
+            <button
+              type="button"
+              class="tino-tab"
+              [class.active]="activeTab === 'today'"
+              (click)="activeTab = 'today'"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              class="tino-tab"
+              [class.active]="activeTab === 'goals'"
+              (click)="activeTab = 'goals'"
+            >
+              Goals
+            </button>
+            <button
+              type="button"
+              class="tino-tab"
+              [class.active]="activeTab === 'completed'"
+              (click)="activeTab = 'completed'"
+            >
+              Completed
+            </button>
+          </div>
 
-          <!-- TODAY'S SCHEDULE / AGENDA -->
-          <section class="dash-card">
-            <div class="card-header">
-              <div class="header-title-box">
-                <span class="material-symbols-outlined header-icon">calendar_today</span>
-                <h2 class="card-title">Schedule</h2>
+          <!-- Alternating White & Jet Black Cards -->
+          <div class="tino-cards-stack">
+            <ng-container *ngIf="activeTab !== 'goals'">
+              <!-- All Tasks Completed / Clear State (No auto-created starter tasks) -->
+              <div *ngIf="filteredTasks.length === 0 && activeTab !== 'completed'" class="tino-gold-card all-done-card">
+                <div class="all-done-top">
+                  <div class="all-done-icon" aria-hidden="true">
+                    <svg viewBox="0 0 28 28" width="26" height="26" fill="none">
+                      <circle cx="14" cy="14" r="11" fill="#0e0e10"/>
+                      <path d="M9.5 14.5l3 3 6-6.5" stroke="#f6c026" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 class="all-done-title">All tasks completed!</h3>
+                    <p class="all-done-sub">
+                      {{ (summary?.completedTasksTodayCount ?? 0) > 0
+                        ? 'Congratulations — you finished all your tasks for today. Now you can enjoy!'
+                        : 'Congratulations — your list is clear. Now you can enjoy your day or add a new task.' }}
+                    </p>
+                  </div>
+                </div>
+                <div class="all-done-actions">
+                  <button type="button" class="btn-add-task-black" (click)="showQuickAdd = true">
+                    <span class="material-symbols-outlined">add</span>
+                    <span>Add Task</span>
+                  </button>
+                  <button type="button" class="all-done-secondary" (click)="activeTab = 'completed'">
+                    View Completed
+                  </button>
+                </div>
               </div>
-              <a routerLink="/events" class="card-link">
-                <span>Calendar</span>
-                <span class="material-symbols-outlined">arrow_forward</span>
-              </a>
+
+              <div *ngIf="filteredTasks.length === 0 && activeTab === 'completed'" class="empty-card-box">
+                <p>No completed tasks yet. Finish a task to see it here.</p>
+              </div>
+
+              <div
+                *ngFor="let t of filteredTasks.slice(0, 4); let i = index"
+                class="project-task-card"
+                [class.dark-card]="i % 2 === 1"
+                (click)="toggleTask(t)"
+              >
+                <div class="card-top-row">
+                  <div class="card-text-group">
+                    <h3 class="card-title" [class.strike]="t.status === 'COMPLETED'">{{ t.title }}</h3>
+                    <p class="card-sub">{{ t.category || 'General' }} • {{ t.priority || 'MEDIUM' }} priority</p>
+                  </div>
+                  <button
+                    type="button"
+                    class="card-check-btn"
+                    [class.checked]="t.status === 'COMPLETED'"
+                    aria-label="Toggle task"
+                  >
+                    <span class="material-symbols-outlined">
+                      {{ t.status === 'COMPLETED' ? 'check' : 'more_vert' }}
+                    </span>
+                  </button>
+                </div>
+
+                <div class="card-badges-row">
+                  <span class="meta-chip">{{ t.dueDate || 'Today' }}</span>
+                  <span class="meta-chip">{{ t.status === 'COMPLETED' ? 'Completed' : 'In Progress' }}</span>
+                </div>
+
+                <div class="card-progress-block">
+                  <div class="progress-label-row">
+                    <span>Progress</span>
+                    <span class="pct-val" [class.gold-text]="i % 2 === 0">
+                      {{ t.status === 'COMPLETED' ? '100%' : '0%' }}
+                    </span>
+                  </div>
+                  <div class="progress-rail">
+                    <div
+                      class="progress-bar"
+                      [class.gold-bar]="i % 2 === 0"
+                      [class.white-bar]="i % 2 === 1"
+                      [style.width.%]="t.status === 'COMPLETED' ? 100 : 0"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+            </ng-container>
+
+            <!-- Goals Tab Cards -->
+            <ng-container *ngIf="activeTab === 'goals'">
+              <div *ngIf="goals.length === 0" class="empty-card-box">
+                <p>No goals created yet. Visit <a routerLink="/goals">Goals</a> to set milestones.</p>
+              </div>
+
+              <div
+                *ngFor="let g of goals.slice(0, 4); let i = index"
+                class="project-task-card"
+                [class.dark-card]="i % 2 === 1"
+                routerLink="/goals"
+              >
+                <div class="card-top-row">
+                  <div class="card-text-group">
+                    <h3 class="card-title">{{ g.title }}</h3>
+                    <p class="card-sub">{{ g.description || 'Personal milestone tracker' }}</p>
+                  </div>
+                  <span class="material-symbols-outlined">flag</span>
+                </div>
+
+                <div class="card-progress-block">
+                  <div class="progress-label-row">
+                    <span>Progress</span>
+                    <span class="pct-val" [class.gold-text]="i % 2 === 0">{{ g.progressPercentage }}%</span>
+                  </div>
+                  <div class="progress-rail">
+                    <div
+                      class="progress-bar"
+                      [class.gold-bar]="i % 2 === 0"
+                      [class.white-bar]="i % 2 === 1"
+                      [style.width.%]="g.progressPercentage"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+            </ng-container>
+          </div>
+        </section>
+      </div>
+
+      <!-- RIGHT FOCUS & TIMELINE COLUMN -->
+      <div class="tino-right-col">
+        <!-- Top Profile & Notification Strip -->
+        <div class="right-top-bar">
+          <a routerLink="/profile" class="user-profile-chip">
+            <div class="user-avatar" [style.background]="auth.profilePrefs().avatarDataUrl ? 'transparent' : auth.profilePrefs().avatarColor">
+              <img *ngIf="auth.profilePrefs().avatarDataUrl" [src]="auth.profilePrefs().avatarDataUrl" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />
+              <span *ngIf="!auth.profilePrefs().avatarDataUrl">{{ getUserInitial() }}</span>
+            </div>
+            <div class="user-meta">
+              <span class="user-name">{{ auth.currentUser()?.name || 'RELife User' }}</span>
+              <span class="user-role">{{ auth.profilePrefs().roleTitle || auth.currentUser()?.email || 'Personal OS' }}</span>
+            </div>
+          </a>
+
+          <div class="top-icon-actions">
+            <a routerLink="/weekly-report" class="icon-circle-btn" title="Weekly Summary Report">
+              <span class="material-symbols-outlined">notifications</span>
+              <span class="gold-notif-dot"></span>
+            </a>
+            <a routerLink="/reviews" class="icon-circle-btn" title="Community Reviews">
+              <span class="material-symbols-outlined">mail</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Project Time Tracker Card -->
+        <div class="tracker-card">
+          <div class="tracker-info">
+            <h3 class="tracker-title">Project time tracker</h3>
+            <p class="tracker-sub">
+              {{ timer.isRunning() || timer.seconds() > 0 ? timer.formattedTime() + ' • ' + timer.activeTask() : 'You can start tracking' }}
+            </p>
+          </div>
+
+          <div class="tracker-actions">
+            <button
+              *ngIf="timer.seconds() > 0"
+              type="button"
+              class="tracker-reset-btn"
+              (click)="timer.reset()"
+              title="Reset"
+            >
+              <span class="material-symbols-outlined">restart_alt</span>
+            </button>
+            <button
+              type="button"
+              class="gold-play-square"
+              (click)="timer.toggle()"
+              [title]="timer.isRunning() ? 'Pause' : 'Start tracking'"
+            >
+              <span class="material-symbols-outlined">
+                {{ timer.isRunning() ? 'pause' : 'play_arrow' }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Today + Add Task Header -->
+        <div class="today-cta-row">
+          <div class="today-date-group">
+            <span class="date-muted">{{ todayFormatted }}</span>
+            <h2 class="today-title">Today</h2>
+          </div>
+          <button type="button" class="btn-add-task-black" (click)="showQuickAdd = !showQuickAdd">
+            <span class="material-symbols-outlined">{{ showQuickAdd ? 'close' : 'add' }}</span>
+            <span>{{ showQuickAdd ? 'Close' : 'Add task' }}</span>
+          </button>
+        </div>
+
+        <!-- Inline Quick Add Drawer -->
+        <div class="quick-add-drawer" *ngIf="showQuickAdd">
+          <input
+            type="text"
+            [(ngModel)]="quickTaskTitle"
+            (keyup.enter)="createQuickTask()"
+            placeholder="Task title (press Enter)..."
+            class="drawer-input"
+          />
+          <button type="button" class="drawer-save-btn" (click)="createQuickTask()" [disabled]="!quickTaskTitle.trim()">
+            Save
+          </button>
+        </div>
+
+        <!-- 7-Day Horizontal Calendar Strip -->
+        <div class="week-strip-row">
+          <div *ngFor="let d of weekDays" class="week-day-col" [class.is-today]="d.isToday">
+            <span class="day-name">{{ d.name }}</span>
+            <span class="day-num">{{ d.dateNum }}</span>
+          </div>
+        </div>
+
+        <!-- Vertical Timeline (Events & Habits) -->
+        <div class="timeline-feed">
+          <!-- Featured Gold Highlight Card (Next Event or First Habit) -->
+          <div
+            *ngIf="getHighlightItem() as hl"
+            class="timeline-row"
+          >
+            <div class="timeline-rail">
+              <span class="rail-dot gold"></span>
+              <span class="rail-line"></span>
             </div>
 
-            <div class="agenda-items-list" *ngIf="summary?.upcomingEvents?.length; else emptySchedule">
-              <div *ngFor="let ev of summary?.upcomingEvents" class="agenda-row">
-                <div class="time-block">
-                  <span class="start-time">{{ ev.startTime || 'All Day' }}</span>
-                </div>
-                <div class="agenda-content">
-                  <span class="agenda-title">{{ ev.title }}</span>
-                  <span class="agenda-loc" *ngIf="ev.location">
-                    <span class="material-symbols-outlined loc-icon">location_on</span>
-                    <span>{{ ev.location }}</span>
+            <div class="timeline-card gold-highlight-card" (click)="toggleHighlight(hl)">
+              <div class="tl-card-head">
+                <span class="tl-title">{{ hl.title }}</span>
+                <span class="tl-time">{{ hl.timeLabel }}</span>
+              </div>
+              <div class="tl-card-bottom">
+                <p class="tl-desc">{{ hl.subtitle }}</p>
+                <button type="button" class="dark-square-check" aria-label="Complete">
+                  <span class="material-symbols-outlined">
+                    {{ hl.done ? 'check' : 'done' }}
                   </span>
-                </div>
-              </div>
-            </div>
-
-            <ng-template #emptySchedule>
-              <div class="empty-state-box mini">
-                <span class="material-symbols-outlined empty-icon mini">event_available</span>
-                <p class="empty-title">Schedule is clear today</p>
-                <span class="empty-sub">No meetings or calendar commitments booked.</span>
-              </div>
-            </ng-template>
-          </section>
-
-          <!-- QUICK SCRATCHPAD / NOTE -->
-          <section class="dash-card">
-            <div class="card-header">
-              <div class="header-title-box">
-                <span class="material-symbols-outlined header-icon">edit_note</span>
-                <h2 class="card-title">Quick Scratchpad</h2>
-              </div>
-              <span class="saved-feedback" *ngIf="noteSavedSuccess">✓ Saved</span>
-            </div>
-
-            <div class="scratchpad-body">
-              <textarea 
-                [(ngModel)]="scratchpadContent" 
-                rows="3" 
-                placeholder="Jot down a fleeting thought or note..."
-                class="scratchpad-textarea"
-              ></textarea>
-              <div class="scratchpad-footer">
-                <button 
-                  type="button" 
-                  class="btn-save-note" 
-                  [disabled]="!scratchpadContent.trim()"
-                  (click)="saveScratchpad()"
-                >
-                  Save to Notes
                 </button>
               </div>
             </div>
-          </section>
+          </div>
 
-          <!-- CAPITAL OVERVIEW -->
-          <section class="dash-card capital-mini-card">
-            <div class="card-header">
-              <div class="header-title-box">
-                <span class="material-symbols-outlined header-icon">payments</span>
-                <h2 class="card-title">Capital Outlay</h2>
-              </div>
-              <a routerLink="/expenses" class="card-link">
-                <span>Ledger</span>
-                <span class="material-symbols-outlined">arrow_forward</span>
-              </a>
+          <!-- Remaining Habits & Events -->
+          <div *ngFor="let item of getSecondaryTimelineItems()" class="timeline-row">
+            <div class="timeline-rail">
+              <span class="rail-dot"></span>
+              <span class="rail-line"></span>
             </div>
 
-            <div class="capital-stat-row">
-              <div class="cap-metric">
-                <span class="cap-val">₹{{ (summary?.weeklySpending ?? 0) | number:'1.0-0' }}</span>
-                <span class="cap-label">Rolling 7 Days</span>
+            <div class="timeline-card white-tl-card" (click)="item.onClick && item.onClick()">
+              <div class="tl-card-head">
+                <span class="tl-title" [class.strike]="item.done">{{ item.title }}</span>
+                <span class="tl-time">{{ item.timeLabel }}</span>
               </div>
-              <div class="cap-metric">
-                <span class="cap-val">₹{{ (summary?.monthlySpending ?? 0) | number:'1.0-0' }}</span>
-                <span class="cap-label">Month Total</span>
+              <p class="tl-desc muted">{{ item.subtitle }}</p>
+            </div>
+          </div>
+
+          <ng-container *ngIf="!getHighlightItem() && getSecondaryTimelineItems().length === 0">
+            <div class="timeline-row">
+              <div class="timeline-rail">
+                <span class="rail-dot gold"></span>
+                <span class="rail-line"></span>
+              </div>
+              <div class="timeline-card gold-highlight-card" (click)="showQuickAdd = true">
+                <div class="tl-card-head">
+                  <span class="tl-title">Daily Focus Block</span>
+                  <span class="tl-time">Today</span>
+                </div>
+                <div class="tl-card-bottom">
+                  <p class="tl-desc">Tap to schedule your first task or habit check-in</p>
+                  <button type="button" class="dark-square-check" aria-label="Add">
+                    <span class="material-symbols-outlined">add</span>
+                  </button>
+                </div>
               </div>
             </div>
-          </section>
-        </aside>
+
+            <div class="timeline-row">
+              <div class="timeline-rail">
+                <span class="rail-dot"></span>
+                <span class="rail-line"></span>
+              </div>
+              <div class="timeline-card white-tl-card" routerLink="/weekly-report">
+                <div class="tl-card-head">
+                  <span class="tl-title">Weekly Summary Review</span>
+                  <span class="tl-time">Report</span>
+                </div>
+                <p class="tl-desc muted">View your tasks, habits, and spending digest</p>
+              </div>
+            </div>
+          </ng-container>
+        </div>
       </div>
     </div>
   `,
   styles: [`
-    .dashboard-shell {
-      max-width: 1280px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-      animation: pageReveal 0.25s ease-out;
-    }
-
-    /* 1. Sleek Command Masthead */
-    .dash-masthead {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 1.5rem;
-      padding: 0.5rem 0 1rem;
-      border-bottom: 1px solid var(--border-medium);
-      flex-wrap: wrap;
-    }
-
-    .masthead-left {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-
-    .date-context-row {
-      display: flex;
-      align-items: center;
-      gap: 0.65rem;
-    }
-
-    .date-badge {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .time-greeting {
-      font-size: 0.8125rem;
-      color: var(--text-secondary);
-      font-weight: 500;
-    }
-
-    .dash-headline {
-      font-size: 2rem;
-      font-weight: 850;
-      letter-spacing: -0.035em;
-      color: var(--text-primary);
-      line-height: 1.15;
-    }
-
-    .masthead-stats-bar {
-      display: flex;
-      align-items: center;
-      gap: 1.25rem;
-      margin-top: 0.25rem;
-      flex-wrap: wrap;
-    }
-
-    .stat-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      font-size: 0.8125rem;
-      color: var(--text-secondary);
-      font-weight: 500;
-    }
-
-    .pill-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-    }
-    .pill-dot.amber { background: var(--accent-amber); }
-    .pill-dot.green { background: var(--accent-emerald); }
-    .pill-dot.indigo { background: var(--accent-indigo); }
-
-    .masthead-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .btn-flow-toggle {
-      height: 40px;
-      padding: 0 1.25rem;
-      border-radius: var(--radius-sm);
-      background: var(--text-primary);
-      color: #ffffff;
-      border: 1px solid var(--text-primary);
-      font-size: 0.875rem;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      cursor: pointer;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-      transition: all 0.15s ease;
-    }
-    .btn-flow-toggle:hover {
-      background: #1e293b;
-      transform: translateY(-1px);
-    }
-    .btn-flow-toggle.active {
-      background: var(--accent-orange);
-      border-color: var(--accent-orange);
-    }
-    .btn-flow-toggle .material-symbols-outlined {
-      font-size: 1.15rem;
-    }
-
-    /* 2. Dual-Column Command Grid */
-    .command-grid {
+    .tino-dashboard {
       display: grid;
-      grid-template-columns: 1fr 380px;
-      gap: 1.5rem;
-      align-items: start;
-    }
-    @media (max-width: 1024px) {
-      .command-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .primary-queue-column {
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-    }
-
-    .companion-column {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-
-    /* Unified Dashboard Card */
-    .dash-card {
+      grid-template-columns: 1.18fr 1fr;
+      gap: 2.5rem;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2.25rem 2.5rem 4rem;
       background: #ffffff;
-      border: 1px solid var(--border-medium);
-      border-radius: var(--radius-md);
-      padding: 1.35rem 1.5rem;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
     }
 
-    .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
+    /* LEFT COLUMN */
+    .tino-greeting-head {
+      margin-bottom: 1.5rem;
     }
-
-    .header-title-box {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
+    .hello-muted {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 500;
+      color: #9ca3af;
+      margin-bottom: 0.45rem;
     }
-
-    .header-icon {
-      font-size: 1.25rem;
-      color: var(--text-muted);
-    }
-
-    .card-title {
-      font-size: 1.05rem;
-      font-weight: 750;
-      color: var(--text-primary);
-      letter-spacing: -0.015em;
-    }
-
-    .count-badge {
-      font-size: 0.6875rem;
-      font-weight: 700;
-      color: var(--text-secondary);
-      background: var(--bg-surface-hover);
-      padding: 0.15rem 0.5rem;
-      border-radius: 9999px;
-    }
-    .green-badge {
-      background: var(--accent-emerald-subtle);
-      color: var(--accent-emerald);
-    }
-
-    .card-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      font-size: 0.8125rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      text-decoration: none;
-      transition: color 0.15s ease;
-    }
-    .card-link:hover {
-      color: var(--text-primary);
-    }
-    .card-link .material-symbols-outlined {
-      font-size: 1rem;
-    }
-
-    /* Filter Pills */
-    .filter-pills {
-      display: flex;
-      background: var(--bg-surface-hover);
-      border-radius: var(--radius-xs);
-      padding: 2px;
-      gap: 2px;
-    }
-
-    .f-pill {
-      border: none;
-      background: transparent;
-      padding: 0.25rem 0.65rem;
-      border-radius: 4px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .f-pill.active {
-      background: #ffffff;
-      color: var(--text-primary);
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
-    }
-
-    /* Fast Composer */
-    .fast-composer {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      background: var(--bg-input);
-      border: 1px solid var(--border-medium);
-      border-radius: var(--radius-sm);
-      padding: 0.35rem 0.75rem;
-      transition: border-color 0.15s ease, background 0.15s ease;
-    }
-    .fast-composer:focus-within {
-      background: #ffffff;
-      border-color: var(--text-primary);
-      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.06);
-    }
-
-    .composer-prefix {
-      color: var(--text-muted);
-      font-size: 1.15rem;
-    }
-
-    .composer-field {
-      flex: 1;
-      border: none;
-      background: transparent;
-      font-size: 0.875rem;
-      color: var(--text-primary);
-      outline: none;
-    }
-    .composer-field::placeholder {
-      color: var(--text-muted);
-    }
-
-    .composer-options {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-    }
-
-    .priority-select {
-      background: transparent;
-      border: 1px solid var(--border-medium);
-      border-radius: 4px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      padding: 0.2rem 0.4rem;
-      outline: none;
-    }
-
-    .btn-add-task {
-      padding: 0.3rem 0.75rem;
-      border-radius: var(--radius-xs);
-      background: var(--text-primary);
-      color: #ffffff;
-      border: none;
-      font-size: 0.75rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: opacity 0.15s ease;
-    }
-    .btn-add-task:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-
-    /* Task Rows */
-    .task-items-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-
-    .task-row {
-      display: flex;
-      align-items: center;
-      gap: 0.85rem;
-      padding: 0.65rem 0.75rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid transparent;
-      transition: all 0.15s ease;
-    }
-    .task-row:hover {
-      background: var(--bg-surface-hover);
-      border-color: var(--border-subtle);
-    }
-    .task-row.is-completed {
-      opacity: 0.65;
-    }
-    .task-row.is-completed .task-title-text {
-      text-decoration: line-through;
-      color: var(--text-muted);
-    }
-
-    .task-checkbox {
-      width: 20px;
-      height: 20px;
-      border-radius: 6px;
-      border: 1.5px solid var(--border-bright);
-      background: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .task-checkbox:hover {
-      border-color: var(--text-primary);
-    }
-    .task-checkbox.checked {
-      background: var(--accent-emerald);
-      border-color: var(--accent-emerald);
-      color: #ffffff;
-    }
-    .check-glyph {
-      font-size: 14px;
-      font-weight: bold;
-      animation: checkPop 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    }
-
-    .task-details {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 0.2rem;
-      min-width: 0;
-    }
-
-    .task-title-text {
-      font-size: 0.875rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .task-meta-line {
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-    }
-
-    .priority-tag {
-      font-size: 0.6875rem;
-      font-weight: 700;
-      padding: 0.1rem 0.4rem;
-      border-radius: 4px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .priority-tag.urgent { background: var(--pastel-rose-bg); color: var(--pastel-rose-text); border: 1px solid var(--pastel-rose-border); }
-    .priority-tag.high { background: var(--pastel-amber-bg); color: var(--pastel-amber-text); border: 1px solid var(--pastel-amber-border); }
-    .priority-tag.medium { background: var(--bg-surface-hover); color: var(--text-secondary); border: 1px solid var(--border-medium); }
-    .priority-tag.low { background: var(--bg-surface-hover); color: var(--text-muted); border: 1px solid var(--border-medium); }
-
-    .category-tag {
-      font-size: 0.6875rem;
-      color: var(--text-muted);
-    }
-
-    .task-actions-strip {
-      opacity: 0;
-      transition: opacity 0.15s ease;
-    }
-    .task-row:hover .task-actions-strip {
-      opacity: 1;
-    }
-
-    .btn-focus-trigger {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.3rem;
-      padding: 0.25rem 0.6rem;
-      border-radius: 6px;
-      border: 1px solid var(--border-medium);
-      background: #ffffff;
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      cursor: pointer;
-    }
-    .btn-focus-trigger:hover {
-      border-color: var(--text-primary);
-      color: var(--text-primary);
-    }
-    .btn-focus-trigger .material-symbols-outlined {
-      font-size: 14px;
-    }
-
-    /* Habits List */
-    .habits-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.65rem;
-    }
-
-    .habit-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0.75rem 0.85rem;
-      background: var(--bg-input);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-sm);
-      transition: all 0.15s ease;
-    }
-    .habit-row:hover {
-      background: #ffffff;
-      border-color: var(--border-medium);
-    }
-
-    .habit-primary {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .habit-toggle-orb {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      border: 1.5px solid var(--border-bright);
-      background: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      color: transparent;
-      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .habit-toggle-orb:hover {
-      border-color: var(--accent-emerald);
-      color: var(--accent-emerald);
-    }
-    .habit-toggle-orb.checked {
-      background: var(--accent-emerald);
-      border-color: var(--accent-emerald);
-      color: #ffffff;
-    }
-    .habit-toggle-orb .material-symbols-outlined {
-      font-size: 15px;
-    }
-
-    .habit-name-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.15rem;
-    }
-
-    .habit-title {
-      font-size: 0.875rem;
-      font-weight: 700;
-      color: var(--text-primary);
-    }
-
-    .habit-streak-pill {
-      font-size: 0.6875rem;
-      font-weight: 600;
-      color: var(--pastel-amber-text);
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-    }
-    .streak-icon {
-      font-size: 13px;
-    }
-
-    /* 7-Day Consistency Matrix */
-    .habit-week-matrix {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-    }
-
-    .cadence-dot {
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      background: #ffffff;
-      border: 1px solid var(--border-medium);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.625rem;
-      font-weight: 700;
-      color: var(--text-muted);
-      transition: all 0.15s ease;
-    }
-    .cadence-dot.today-slot {
-      border-color: var(--text-primary);
-      color: var(--text-primary);
-    }
-    .cadence-dot.completed {
-      background: var(--accent-emerald);
-      border-color: var(--accent-emerald);
-      color: #ffffff;
-    }
-
-    /* Focus Companion Card */
-    .focus-companion-card {
-      border: 1px solid var(--border-medium);
-    }
-
-    .focus-top-strip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .focus-indicator {
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-    }
-
-    .live-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--text-muted);
-    }
-    .live-dot.pulsing {
-      background: var(--accent-orange);
-      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2);
-      animation: pulseAnim 1.8s infinite;
-    }
-
-    .indicator-text {
-      font-size: 0.6875rem;
+    .tasks-hero-title {
+      font-size: 2rem;
       font-weight: 800;
-      letter-spacing: 0.08em;
-      color: var(--text-muted);
+      color: #0e0e10;
+      line-height: 1.18;
+      letter-spacing: -0.03em;
+      margin: 0;
+    }
+    .custom-title-icon {
+      display: inline-flex;
+      align-items: center;
+      vertical-align: middle;
+      margin-left: 0.25rem;
     }
 
-    .btn-reset-timer {
-      background: transparent;
-      border: none;
-      color: var(--text-muted);
-      cursor: pointer;
+    /* Search Input */
+    .tino-search-box {
+      position: relative;
       display: flex;
+      align-items: center;
+      background: #f6f7f9;
+      border-radius: 16px;
+      height: 48px;
+      padding: 0 1rem;
+      margin-bottom: 2rem;
+    }
+    .search-ico {
+      font-size: 20px;
+      color: #9ca3af;
+      margin-right: 0.65rem;
+    }
+    .tino-search-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 0.88rem;
+      color: #0e0e10;
+      outline: none;
+      font-family: inherit;
+      height: auto;
       padding: 0;
     }
-    .btn-reset-timer:hover {
-      color: var(--text-primary);
+    .tino-search-input::placeholder {
+      color: #a1a1aa;
     }
-    .btn-reset-timer .material-symbols-outlined {
+    .clear-btn {
+      background: none;
+      border: none;
+      color: #9ca3af;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+    }
+
+    /* My Tasks Header & Tabs */
+    .section-heading {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #0e0e10;
+      margin: 0 0 0.85rem;
+      letter-spacing: -0.02em;
+    }
+    .tino-tabs-row {
+      display: flex;
+      gap: 1.5rem;
+      margin-bottom: 1.35rem;
+    }
+    .tino-tab {
+      background: none;
+      border: none;
+      padding: 0.25rem 0;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: #a1a1aa;
+      cursor: pointer;
+      position: relative;
+      transition: color 0.15s ease;
+    }
+    .tino-tab:hover {
+      color: #0e0e10;
+    }
+    .tino-tab.active {
+      color: #f6c026;
+    }
+
+    /* Cards Stack */
+    .tino-cards-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+    }
+    .project-task-card {
+      background: #ffffff;
+      border: 1px solid #f0f0f3;
+      border-radius: 22px;
+      padding: 1.45rem 1.6rem;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.045);
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .project-task-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.07);
+    }
+    .project-task-card.dark-card {
+      background: #0e0e10;
+      border-color: #0e0e10;
+      color: #ffffff;
+      box-shadow: 0 16px 36px rgba(14, 14, 16, 0.18);
+    }
+
+    .card-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      margin-bottom: 0.85rem;
+    }
+    .card-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: #0e0e10;
+      margin: 0 0 0.25rem;
+    }
+    .dark-card .card-title {
+      color: #ffffff;
+    }
+    .card-title.strike {
+      text-decoration: line-through;
+      opacity: 0.6;
+    }
+    .card-sub {
+      font-size: 0.8rem;
+      color: #9ca3af;
+      margin: 0;
+    }
+    .dark-card .card-sub {
+      color: #a1a1aa;
+    }
+
+    .card-check-btn {
+      background: none;
+      border: none;
+      color: #9ca3af;
+      cursor: pointer;
+      padding: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card-check-btn.checked {
+      color: #f6c026;
+    }
+
+    .card-badges-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .meta-chip {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.22rem 0.6rem;
+      border-radius: 9999px;
+      background: #f6f7f9;
+      color: #52525b;
+    }
+    .dark-card .meta-chip {
+      background: #222226;
+      color: #d4d4d8;
+    }
+
+    .card-progress-block {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    .progress-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #6b7280;
+    }
+    .dark-card .progress-label-row {
+      color: #d4d4d8;
+    }
+    .pct-val.gold-text {
+      color: #f6c026;
+    }
+    .dark-card .pct-val {
+      color: #ffffff;
+    }
+
+    .progress-rail {
+      height: 5px;
+      background: #f1f1f4;
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+    .prog-steps-inline {
+      display: flex;
+      gap: 0.25rem;
+    }
+    .prog-step-chip {
+      background: transparent;
+      border: none;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #a1a1aa;
+      cursor: pointer;
+      padding: 0.1rem 0.35rem;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+    }
+    .prog-step-chip:hover {
+      color: #0e0e10;
+      background: #f1f1f4;
+    }
+    .dark-card .prog-step-chip:hover {
+      color: #ffffff;
+      background: #27272a;
+    }
+    .prog-step-chip.active {
+      color: #f6c026;
+    }
+    .dark-card .prog-step-chip.active {
+      color: #ffffff;
+      background: #27272a;
+    }
+    .dark-card .progress-rail {
+      background: #27272a;
+    }
+    .progress-bar {
+      height: 100%;
+      border-radius: 9999px;
+      transition: width 0.3s ease;
+    }
+    .gold-bar {
+      background: #f6c026;
+    }
+    .white-bar {
+      background: #ffffff;
+    }
+
+    .empty-card-box {
+      padding: 2rem;
+      border: 1px dashed #e5e7eb;
+      border-radius: 20px;
+      text-align: center;
+      color: #6b7280;
+      font-size: 0.88rem;
+    }
+
+    .all-done-card {
+      padding: 1.75rem;
+      border-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .all-done-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+    }
+    .all-done-icon {
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .all-done-title {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #0e0e10;
+      margin: 0 0 0.35rem;
+    }
+    .all-done-sub {
+      font-size: 0.88rem;
+      line-height: 1.5;
+      color: #0e0e10;
+      opacity: 0.85;
+      margin: 0;
+    }
+    .all-done-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .all-done-secondary {
+      background: rgba(14, 14, 16, 0.1);
+      color: #0e0e10;
+      border: none;
+      border-radius: 14px;
+      padding: 0.72rem 1.15rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .all-done-secondary:hover {
+      background: rgba(14, 14, 16, 0.18);
+    }
+
+    /* RIGHT COLUMN */
+    .tino-right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .right-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .user-profile-chip {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+    }
+    .user-avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: #0e0e10;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .user-meta {
+      display: flex;
+      flex-direction: column;
+    }
+    .user-name {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #0e0e10;
+    }
+    .user-role {
+      font-size: 0.75rem;
+      color: #9ca3af;
+    }
+
+    .top-icon-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+    .icon-circle-btn {
+      position: relative;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #0e0e10;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+    .icon-circle-btn:hover {
+      background: #f6f7f9;
+    }
+    .icon-circle-btn .material-symbols-outlined {
+      font-size: 20px;
+    }
+    .gold-notif-dot {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #f6c026;
+      border: 1.5px solid #ffffff;
+    }
+
+    /* Project Time Tracker Card */
+    .tracker-card {
+      background: #ffffff;
+      border: 1px solid #f0f0f3;
+      border-radius: 22px;
+      padding: 1.25rem 1.5rem;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.045);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    .tracker-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #0e0e10;
+      margin: 0 0 0.25rem;
+    }
+    .tracker-sub {
+      font-size: 0.78rem;
+      color: #9ca3af;
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .tracker-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .tracker-reset-btn {
+      background: #f6f7f9;
+      border: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      color: #6b7280;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .gold-play-square {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      background: #f6c026;
+      color: #0e0e10;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .gold-play-square:hover {
+      background: #eab308;
+      transform: scale(1.04);
+    }
+
+    /* Today + Add Task Button */
+    .today-cta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .date-muted {
+      display: block;
+      font-size: 0.85rem;
+      color: #9ca3af;
+      margin-bottom: 0.2rem;
+    }
+    .today-title {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: #0e0e10;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    .btn-add-task-black {
+      background: #0e0e10;
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      padding: 0.72rem 1.25rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(14, 14, 16, 0.15);
+      transition: background 0.15s ease;
+    }
+    .btn-add-task-black:hover {
+      background: #27272a;
+    }
+    .btn-add-task-black .material-symbols-outlined {
       font-size: 18px;
     }
 
-    .timer-center-block {
+    .quick-add-drawer {
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.5rem 0;
+      gap: 0.5rem;
+      background: #f6f7f9;
+      padding: 0.55rem;
+      border-radius: 14px;
     }
-
-    .digital-digits {
-      font-family: var(--font-mono);
-      font-size: 2.75rem;
-      font-weight: 800;
-      letter-spacing: -0.04em;
-      color: var(--text-primary);
-      line-height: 1;
-    }
-
-    .focus-task-field {
-      width: 100%;
-      text-align: center;
-      border: none;
-      background: transparent;
-      font-size: 0.8125rem;
-      color: var(--text-secondary);
-      outline: none;
-    }
-    .focus-task-field::placeholder {
-      color: var(--text-muted);
-    }
-
-    .focus-presets {
-      display: flex;
-      gap: 0.35rem;
-    }
-
-    .preset-chip {
+    .drawer-input {
       flex: 1;
-      padding: 0.35rem 0.25rem;
-      border-radius: 6px;
-      border: 1px solid var(--border-medium);
-      background: #ffffff;
-      font-size: 0.6875rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      cursor: pointer;
-      transition: all 0.15s ease;
-      text-align: center;
-    }
-    .preset-chip:hover {
-      border-color: var(--text-primary);
-      color: var(--text-primary);
-    }
-
-    .btn-focus-cta {
-      width: 100%;
-      height: 42px;
-      border-radius: var(--radius-sm);
-      background: var(--text-primary);
-      color: #ffffff;
       border: none;
-      font-size: 0.875rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .btn-focus-cta:hover {
-      background: #1e293b;
-    }
-    .btn-focus-cta.active {
-      background: var(--accent-orange);
-    }
-    .btn-focus-cta .material-symbols-outlined {
-      font-size: 1.15rem;
-    }
-
-    /* Agenda Rows */
-    .agenda-items-list {
-      display: flex;
-      flex-direction: column;
-      gap: 0.65rem;
-    }
-
-    .agenda-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.75rem;
-      padding: 0.5rem 0;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-    .agenda-row:last-child {
-      border-bottom: none;
-      padding-bottom: 0;
-    }
-
-    .time-block {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--text-muted);
-      width: 72px;
-      flex-shrink: 0;
-    }
-
-    .agenda-content {
-      display: flex;
-      flex-direction: column;
-      gap: 0.15rem;
-      min-width: 0;
-    }
-
-    .agenda-title {
-      font-size: 0.8125rem;
-      font-weight: 650;
-      color: var(--text-primary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .agenda-loc {
-      font-size: 0.6875rem;
-      color: var(--text-muted);
-    }
-
-    /* Scratchpad */
-    .scratchpad-body {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-
-    .scratchpad-textarea {
-      width: 100%;
-      padding: 0.65rem 0.75rem;
-      border: 1px solid var(--border-medium);
-      border-radius: var(--radius-sm);
-      font-family: var(--font-body);
-      font-size: 0.8125rem;
-      color: var(--text-primary);
-      background: var(--bg-input);
-      resize: vertical;
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 0 0.85rem;
+      height: 38px;
+      font-size: 0.85rem;
       outline: none;
-      box-sizing: border-box;
-      transition: border-color 0.15s ease;
     }
-    .scratchpad-textarea:focus {
-      border-color: var(--text-primary);
-      background: #ffffff;
-    }
-
-    .scratchpad-footer {
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    .btn-save-note {
-      padding: 0.35rem 0.85rem;
-      border-radius: var(--radius-xs);
-      background: var(--text-primary);
+    .drawer-save-btn {
+      background: #0e0e10;
       color: #ffffff;
       border: none;
-      font-size: 0.75rem;
-      font-weight: 700;
+      border-radius: 10px;
+      padding: 0 1rem;
+      font-size: 0.82rem;
+      font-weight: 600;
       cursor: pointer;
     }
-    .btn-save-note:disabled {
+    .drawer-save-btn:disabled {
       opacity: 0.4;
       cursor: not-allowed;
     }
 
-    .saved-feedback {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--accent-emerald);
-    }
-
-    /* Capital Mini Card */
-    .capital-stat-row {
+    /* 7-Day Horizontal Calendar Strip */
+    .week-strip-row {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
-      background: var(--bg-input);
-      border-radius: var(--radius-sm);
-      padding: 0.85rem;
-    }
-
-    .cap-metric {
-      display: flex;
-      flex-direction: column;
-      gap: 0.2rem;
-    }
-
-    .cap-val {
-      font-size: 1.15rem;
-      font-weight: 800;
-      color: var(--text-primary);
-      font-family: var(--font-sans);
-    }
-
-    .cap-label {
-      font-size: 0.6875rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    /* Empty State */
-    .empty-state-box {
+      grid-template-columns: repeat(7, 1fr);
       text-align: center;
-      padding: 2rem 1rem;
+      gap: 0.25rem;
+    }
+    .week-day-col {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 0.35rem;
+      gap: 0.45rem;
+      padding: 0.35rem 0;
     }
-    .empty-state-box.mini {
-      padding: 1.25rem 0.5rem;
+    .day-name {
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: #9ca3af;
     }
-
-    .empty-icon {
-      font-size: 2rem;
-      color: var(--text-muted);
-      margin-bottom: 0.25rem;
-    }
-    .empty-icon.mini {
-      font-size: 1.5rem;
-    }
-
-    .empty-title {
-      font-size: 0.875rem;
+    .day-num {
+      font-size: 0.88rem;
       font-weight: 700;
-      color: var(--text-primary);
+      color: #0e0e10;
+    }
+    .week-day-col.is-today .day-name,
+    .week-day-col.is-today .day-num {
+      color: #f6c026;
+      font-weight: 800;
+    }
+
+    /* Timeline Feed */
+    .timeline-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+    .timeline-row {
+      display: flex;
+      gap: 1rem;
+      align-items: stretch;
+    }
+    .timeline-rail {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 14px;
+      padding-top: 1.15rem;
+    }
+    .rail-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      border: 2px solid #d4d4d8;
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+    .rail-dot.gold {
+      border-color: #f6c026;
+      background: #f6c026;
+    }
+    .rail-line {
+      width: 1.5px;
+      flex: 1;
+      background: #f4e3a4;
+      margin-top: 4px;
+    }
+
+    .timeline-card {
+      flex: 1;
+      border-radius: 20px;
+      padding: 1.15rem 1.35rem;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .timeline-card:hover {
+      transform: translateY(-1px);
+    }
+    .gold-highlight-card {
+      background: #f6c026;
+      color: #0e0e10;
+      box-shadow: 0 12px 28px rgba(246, 192, 38, 0.25);
+    }
+    .white-tl-card {
+      background: #ffffff;
+      border: 1px solid #f0f0f3;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.035);
+    }
+
+    .tl-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.35rem;
+    }
+    .tl-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: #0e0e10;
+    }
+    .tl-title.strike {
+      text-decoration: line-through;
+      opacity: 0.55;
+    }
+    .tl-time {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: #0e0e10;
+      opacity: 0.75;
+    }
+    .tl-card-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+    }
+    .tl-desc {
+      font-size: 0.8rem;
+      line-height: 1.45;
+      color: #0e0e10;
+      opacity: 0.8;
       margin: 0;
     }
-
-    .empty-sub {
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      max-width: 280px;
+    .tl-desc.muted {
+      color: #9ca3af;
+      opacity: 1;
+    }
+    .dark-square-check {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #0e0e10;
+      color: #ffffff;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .dark-square-check .material-symbols-outlined {
+      font-size: 18px;
     }
 
-    @keyframes pageReveal {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
+    .empty-timeline {
+      font-size: 0.84rem;
+      color: #9ca3af;
+      text-align: center;
+      padding: 1.5rem 0;
     }
 
-    @keyframes checkPop {
-      0% { transform: scale(0.6); }
-      70% { transform: scale(1.2); }
-      100% { transform: scale(1); }
-    }
-
-    @keyframes pulseAnim {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.5; transform: scale(1.15); }
+    @media (max-width: 1024px) {
+      .tino-dashboard {
+        grid-template-columns: 1fr;
+        padding: 1.5rem;
+      }
     }
   `]
 })
@@ -1244,58 +1083,48 @@ export class DashboardComponent implements OnInit {
   private dashboardService = inject(DashboardService);
   private taskService = inject(TaskService);
   private habitService = inject(HabitService);
-  private noteService = inject(NoteService);
-  private auth = inject(AuthService);
+  private goalService = inject(GoalService);
   private cdr = inject(ChangeDetectorRef);
+  auth = inject(AuthService);
   timer = inject(TimerService);
 
   summary: DashboardSummary | null = null;
-  loading = true;
+  allTasks: Task[] = [];
+  goals: Goal[] = [];
+  activeTab: 'recently' | 'today' | 'goals' | 'completed' = 'today';
+  localFilterQuery = '';
+  showQuickAdd = false;
+  quickTaskTitle = '';
 
   todayFormatted = new Date().toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric'
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric'
   });
 
-  greetingText = 'Welcome';
-  quickTaskTitle = '';
-  quickTaskPriority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT' = 'MEDIUM';
-  taskFilter: 'all' | 'high' | 'completed' = 'all';
-
-  scratchpadContent = '';
-  noteSavedSuccess = false;
-
-  weekCadenceDays = this.buildWeekCadence();
+  weekDays = this.buildWeekDays();
 
   ngOnInit(): void {
-    this.calculateGreeting();
     this.loadDashboard();
   }
 
-  buildWeekCadence() {
-    const dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  buildWeekDays() {
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const today = new Date();
-    // Monday is index 1, Sunday is index 0
-    const dayOfWeek = today.getDay(); // 0 is Sun, 1 is Mon...
-    const mondayOffset = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // 0 for Mon, 6 for Sun
+    const day = today.getDay();
+    const mondayOffset = day === 0 ? -6 : 1 - day;
+    const monday = new Date(today);
+    monday.setDate(today.getDate() + mondayOffset);
 
-    return dayLetters.map((letter, idx) => ({
-      letter,
-      isToday: idx === mondayOffset,
-      label: `Day ${idx + 1}`
-    }));
-  }
-
-  calculateGreeting(): void {
-    const hour = new Date().getHours();
-    if (hour < 12) {
-      this.greetingText = 'Good morning';
-    } else if (hour < 17) {
-      this.greetingText = 'Good afternoon';
-    } else {
-      this.greetingText = 'Good evening';
-    }
+    return names.map((name, idx) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + idx);
+      return {
+        name,
+        dateNum: d.getDate(),
+        isToday: d.toDateString() === today.toDateString()
+      };
+    });
   }
 
   getUserFirstName(): string {
@@ -1304,51 +1133,121 @@ export class DashboardComponent implements OnInit {
     return user.name.split(' ')[0];
   }
 
+  getUserInitial(): string {
+    const name = this.auth.currentUser()?.name;
+    return name ? name.charAt(0).toUpperCase() : 'U';
+  }
+
   get filteredTasks(): Task[] {
-    const tasks = this.summary?.todayTasks || [];
-    if (this.taskFilter === 'high') {
-      return tasks.filter(t => t.priority === 'HIGH' || t.priority === 'URGENT');
+    let tasks: Task[];
+    if (this.activeTab === 'completed') {
+      tasks = this.allTasks.filter(t => t.status === 'COMPLETED');
+    } else {
+      tasks = (this.summary?.todayTasks || []).filter(t => t.status !== 'COMPLETED');
     }
-    if (this.taskFilter === 'completed') {
-      return tasks.filter(t => t.status === 'COMPLETED');
+    const q = this.localFilterQuery.trim().toLowerCase();
+    if (q) {
+      tasks = tasks.filter(t => t.title.toLowerCase().includes(q) || (t.category || '').toLowerCase().includes(q));
     }
     return tasks;
   }
 
-  loadDashboard(): void {
-    this.loading = true;
-    this.cdr.markForCheck();
+  getTaskProgress(t: Task): number {
+    return t.status === 'COMPLETED' ? 100 : 0;
+  }
 
+  getHighlightItem(): { title: string; subtitle: string; timeLabel: string; done: boolean; ref: any; type: 'event' | 'habit' } | null {
+    const events = this.summary?.upcomingEvents || [];
+    if (events.length > 0) {
+      const ev = events[0];
+      return {
+        title: ev.title,
+        subtitle: ev.location || ev.description || 'Scheduled calendar event',
+        timeLabel: ev.startTime || ev.eventDate,
+        done: false,
+        ref: ev,
+        type: 'event'
+      };
+    }
+    const habits = this.summary?.todayHabits || [];
+    if (habits.length > 0) {
+      const h = habits[0];
+      return {
+        title: h.name,
+        subtitle: `Daily habit • ${h.currentStreak} day streak`,
+        timeLabel: h.completedToday ? 'Done' : 'Today',
+        done: !!h.completedToday,
+        ref: h,
+        type: 'habit'
+      };
+    }
+    return null;
+  }
+
+  getSecondaryTimelineItems(): Array<{ title: string; subtitle: string; timeLabel: string; done: boolean; onClick?: () => void }> {
+    const items: Array<{ title: string; subtitle: string; timeLabel: string; done: boolean; onClick?: () => void }> = [];
+    const events = this.summary?.upcomingEvents || [];
+    const habits = this.summary?.todayHabits || [];
+
+    const startEvents = events.length > 0 ? 1 : 0;
+    for (let i = startEvents; i < Math.min(events.length, 3); i++) {
+      const ev = events[i];
+      items.push({
+        title: ev.title,
+        subtitle: ev.location || ev.description || 'Upcoming event',
+        timeLabel: ev.startTime || ev.eventDate,
+        done: false
+      });
+    }
+
+    const startHabits = events.length === 0 && habits.length > 0 ? 1 : 0;
+    for (let i = startHabits; i < Math.min(habits.length, 3); i++) {
+      const h = habits[i];
+      items.push({
+        title: h.name,
+        subtitle: `${h.currentStreak}d streak • Tap to check in`,
+        timeLabel: h.completedToday ? 'Done' : 'Habit',
+        done: !!h.completedToday,
+        onClick: () => this.toggleHabit(h)
+      });
+    }
+
+    return items;
+  }
+
+  toggleHighlight(hl: { type: 'event' | 'habit'; ref: any }): void {
+    if (hl.type === 'habit') {
+      this.toggleHabit(hl.ref);
+    }
+  }
+
+  loadDashboard(): void {
     this.dashboardService.getSummary().subscribe({
-      next: res => {
-        if (res && res.data) {
+      next: (res) => {
+        if (res?.data) {
           this.summary = res.data;
         }
-        this.loading = false;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.loading = false;
         this.cdr.markForCheck();
       }
     });
 
-    setTimeout(() => {
-      if (this.loading) {
-        this.loading = false;
+    this.goalService.getGoals().subscribe({
+      next: (res) => {
+        if (res?.data) {
+          this.goals = res.data;
+        }
         this.cdr.markForCheck();
       }
-    }, 1500);
-  }
+    });
 
-  startTimerForTask(taskTitle: string): void {
-    this.timer.start(taskTitle);
-  }
-
-  setPreset(taskTitle: string, seconds: number): void {
-    this.timer.reset();
-    this.timer.setActiveTask(taskTitle);
-    this.timer.start(taskTitle);
+    this.taskService.getTasks().subscribe({
+      next: (res) => {
+        if (res?.data) {
+          this.allTasks = res.data;
+        }
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   createQuickTask(): void {
@@ -1358,22 +1257,24 @@ export class DashboardComponent implements OnInit {
     const today = new Date().toISOString().split('T')[0];
     this.taskService.createTask({
       title,
-      priority: this.quickTaskPriority,
+      priority: 'MEDIUM',
       dueDate: today,
       category: 'General'
     }).subscribe({
       next: () => {
         this.quickTaskTitle = '';
+        this.showQuickAdd = false;
         this.loadDashboard();
       },
       error: () => {
         this.quickTaskTitle = '';
+        this.showQuickAdd = false;
         this.loadDashboard();
       }
     });
   }
 
-  toggleTask(task: any): void {
+  toggleTask(task: Task): void {
     const newStatus = task.status !== 'COMPLETED';
     task.status = newStatus ? 'COMPLETED' : 'PENDING';
     if (this.summary) {
@@ -1388,7 +1289,7 @@ export class DashboardComponent implements OnInit {
     this.cdr.markForCheck();
 
     this.taskService.toggleComplete(task.id, newStatus).subscribe({
-      next: () => this.cdr.markForCheck(),
+      next: () => this.loadDashboard(),
       error: () => this.cdr.markForCheck()
     });
   }
@@ -1407,34 +1308,8 @@ export class DashboardComponent implements OnInit {
     this.cdr.markForCheck();
 
     this.habitService.logHabit(habit.id, { logDate: today, completed: newStatus }).subscribe({
-      next: () => this.cdr.markForCheck(),
+      next: () => this.loadDashboard(),
       error: () => this.cdr.markForCheck()
-    });
-  }
-
-  saveScratchpad(): void {
-    const text = this.scratchpadContent.trim();
-    if (!text) return;
-
-    this.noteService.createNote({
-      title: 'Quick Scratchpad',
-      body: text,
-      tags: 'scratchpad,quick',
-      pinned: false
-    }).subscribe({
-      next: () => {
-        this.scratchpadContent = '';
-        this.noteSavedSuccess = true;
-        this.cdr.markForCheck();
-        setTimeout(() => {
-          this.noteSavedSuccess = false;
-          this.cdr.markForCheck();
-        }, 2500);
-      },
-      error: () => {
-        this.scratchpadContent = '';
-        this.cdr.markForCheck();
-      }
     });
   }
 }

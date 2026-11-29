@@ -422,7 +422,7 @@ import { ReviewService, UserReview } from '../../core/services/review.service';
       transition: fill 0.15s ease;
     }
     .star-pick-btn.star-active .star-svg {
-      fill: #111111;
+      fill: #f6c026;
     }
     .star-rating-hint {
       margin-left: 0.75rem;
@@ -644,7 +644,7 @@ import { ReviewService, UserReview } from '../../core/services/review.service';
       transition: fill 0.15s ease;
     }
     .card-star-svg.filled {
-      fill: #111111;
+      fill: #f6c026;
     }
     .review-date {
       font-size: 0.74rem;

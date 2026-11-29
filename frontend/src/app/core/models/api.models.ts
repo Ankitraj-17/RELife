@@ -181,3 +181,36 @@ export interface SimpleSearch {
   events: EventItem[];
   goals: Goal[];
 }
+
+export interface HabitWeeklySummary {
+  id: number;
+  name: string;
+  frequency: string;
+  checkInsThisWeek: number;
+  currentStreak: number;
+  longestStreak: number;
+}
+
+export interface WeeklyReport {
+  weekStart: string;
+  weekEnd: string;
+  tasksCompletedCount: number;
+  tasksPendingCount: number;
+  tasksOverdueCount: number;
+  taskCompletionRate: number;
+  completedTasks: Task[];
+  totalHabitsCount: number;
+  habitCheckInsCount: number;
+  habitConsistencyRate: number;
+  bestStreak: number;
+  habitSummaries: HabitWeeklySummary[];
+  eventsCount: number;
+  events: EventItem[];
+  weeklySpending: number;
+  previousWeekSpending: number;
+  categoryBreakdown: CategorySpending[];
+  totalGoalsCount: number;
+  milestonesCompletedCount: number;
+  notesCreatedCount: number;
+  notesTotalCount: number;
+}

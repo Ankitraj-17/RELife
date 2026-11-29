@@ -72,6 +72,10 @@ export const routes: Routes = [
       {
         path: 'reviews',
         loadComponent: () => import('./pages/reviews/reviews.component').then(m => m.ReviewsComponent)
+      },
+      {
+        path: 'weekly-report',
+        loadComponent: () => import('./pages/weekly-report/weekly-report.component').then(m => m.WeeklyReportComponent)
       }
     ]
   },
@@ -116,6 +120,10 @@ export const routes: Routes = [
       {
         path: 'reviews',
         loadComponent: () => import('./pages/reviews/reviews.component').then(m => m.ReviewsComponent)
+      },
+      {
+        path: 'weekly-report',
+        loadComponent: () => import('./pages/weekly-report/weekly-report.component').then(m => m.WeeklyReportComponent)
       }
     ]
   },

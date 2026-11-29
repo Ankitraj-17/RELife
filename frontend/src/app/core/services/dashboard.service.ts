@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ApiResponse, DashboardSummary, SimpleSearch } from '../models/api.models';
+import { ApiResponse, DashboardSummary, SimpleSearch, WeeklyReport } from '../models/api.models';
 import { environment } from '../../../environments/environment';
 
 @Injectable({
@@ -17,5 +17,10 @@ export class DashboardService {
 
   search(query: string): Observable<ApiResponse<SimpleSearch>> {
     return this.http.get<ApiResponse<SimpleSearch>>(`${this.apiUrl}/search?q=${encodeURIComponent(query)}`);
+  }
+
+  getWeeklyReport(weekStart?: string): Observable<ApiResponse<WeeklyReport>> {
+    const query = weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : '';
+    return this.http.get<ApiResponse<WeeklyReport>>(`${this.apiUrl}/weekly-report${query}`);
   }
 }

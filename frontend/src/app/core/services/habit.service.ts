@@ -28,7 +28,10 @@ export class HabitService {
   }
 
   logHabit(id: number, data: { logDate: string; completed: boolean }): Observable<ApiResponse<HabitLog>> {
-    return this.http.post<ApiResponse<HabitLog>>(`${this.apiUrl}/${id}/log`, data);
+    return this.http.post<ApiResponse<HabitLog>>(`${this.apiUrl}/${id}/log`, {
+      date: data.logDate,
+      done: data.completed
+    });
   }
 
   deleteHabit(id: number): Observable<ApiResponse<void>> {
